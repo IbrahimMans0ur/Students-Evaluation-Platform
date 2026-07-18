@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IEEE SSCS Video Ranking Portal</title>
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; background: #f8f9fa; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 950px; margin: 30px auto; background: #ffffff; padding: 35px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border-top: 4px solid #ba0c2f; }
+        h2 { border-bottom: 1px solid #e5e5e5; padding-bottom: 12px; color: #242424; margin-top: 0; font-weight: 600; font-size: 1.6rem; letter-spacing: -0.3px; }
+        h3 { color: #242424; margin-top: 20px; font-size: 1.15rem; font-weight: 600; }
+        .form-group { margin-bottom: 25px; }
+        label { display: block; font-weight: 600; margin-bottom: 8px; color: #444; font-size: 0.95rem; }
+        input[type="email"], input[type="password"] { width: 100%; padding: 12px; border: 1px solid #cccccc; border-radius: 4px; box-sizing: border-box; font-size: 15px; background-color: #ffffff; color: #333; transition: border-color 0.15s ease; }
+        input[type="email"]:focus, input[type="password"]:focus { border-color: #ba0c2f; outline: none; }
+        button { background: #ba0c2f; color: #ffffff; border: none; padding: 14px 24px; font-size: 15px; border-radius: 4px; cursor: pointer; width: 100%; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; transition: background 0.15s ease; }
+        button:hover { background: #930a25; }
+        .hidden { display: none; }
+        
+        /* Debug Box */
+        .debug-error-box { margin-bottom: 20px; padding: 15px; background: #ffebee; border-left: 5px solid #d32f2f; color: #c62828; font-family: monospace; font-size: 0.85rem; border-radius: 4px; white-space: pre-wrap; word-break: break-all; }
+
+        /* Disclaimer Box */
+        .disclaimer-box { margin-bottom: 15px; padding: 12px 16px; background: #fff8e1; border-left: 4px solid #ffb300; color: #b78103; font-size: 0.88rem; border-radius: 4px; line-height: 1.4; }
+
+        /* Dashboard Layout */
+        .workspace { display: grid; grid-template-columns: 1fr 1.1fr; gap: 25px; margin-top: 20px; }
+        @media(max-width: 768px) { .workspace { grid-template-columns: 1fr; } }
+        
+        .video-player-sticky { position: sticky; top: 20px; background: #ffffff; border: 1px solid #e5e5e5; padding: 15px; border-radius: 4px; }
+        .video-container { position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; border-radius: 4px; background: #000; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 10px; }
+        .video-container iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
+        
+        /* Draggable List */
+        .ranking-list { display: flex; flex-direction: column; gap: 10px; user-select: none; }
+        .video-item { display: flex; align-items: center; padding: 12px; border: 1px solid #e5e5e5; border-left: 4px solid #cccccc; border-radius: 4px; background: #fafafa; transition: all 0.2s; cursor: grab; }
+        .video-item:active { cursor: grabbing; }
+        .video-item.dragging { opacity: 0.5; border: 2px dashed #ba0c2f; background: #fff5f5; }
+        .video-item.active { border-left-color: #ba0c2f; background: #fff5f5; }
+        .drag-handle { display: flex; align-items: center; justify-content: center; width: 24px; margin-right: 10px; color: #aaa; font-size: 1.25rem; font-weight: bold; }
+        .rank-number { font-weight: bold; font-size: 1.1rem; color: #ba0c2f; width: 30px; text-align: center; }
+        .video-item-details { flex-grow: 1; padding: 0 15px; }
+        .video-item-title { font-weight: 600; font-size: 0.95rem; }
+        
+        .meta-tag { font-weight: 600; color:#ffffff; background: #000000; padding: 6px 14px; border-radius: 4px; font-size: 0.85rem; }
+        
+        /* Fixed-size button style */
+        .btn-preview { 
+            background: #6c757d; 
+            padding: 8px 16px; 
+            font-size: 0.8rem; 
+            border-radius: 4px; 
+            width: 110px;          /* Fixed width for uniform sizing */
+            min-width: 110px;      /* Prevents shrinking */
+            text-align: center;
+            text-transform: none; 
+            box-sizing: border-box;
+        }
+        .btn-preview:hover { background: #5a6268; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Visible Diagnostic Error Logger -->
+    <div id="debugErrorContainer" class="debug-error-box hidden"></div>
+
+    <div id="loginScreen">
+        <h2>IEEE SSCS Ranking Portal Login</h2>
+        
+        <div id="emailStep">
+            <div class="form-group">
+                <label for="evaluatorEmail">Registered Email Address:</label>
+                <input type="email" id="evaluatorEmail" placeholder="name@ieee.org">
+            </div>
+            <button onclick="handleVerifyEmail()">Continue</button>
+        </div>
+
+        <div id="passwordStep" class="hidden">
+            <div class="form-group">
+                <label id="passwordLabel" for="evaluatorPassword">Enter Your Password:</label>
+                <input type="password" id="evaluatorPassword" placeholder="••••••••">
+            </div>
+            <button id="loginBtn" onclick="handleLogin()">Sign In</button>
+        </div>
+
+        <div id="updatePasswordStep" class="hidden">
+            <div class="form-group">
+                <label for="newPassword">Create Your New Permanent Password:</label>
+                <input type="password" id="newPassword" placeholder="Minimum 6 characters">
+            </div>
+            <div class="form-group">
+                <label for="confirmPassword">Confirm New Permanent Password:</label>
+                <input type="password" id="confirmPassword" placeholder="••••••••">
+            </div>
+            <button onclick="handlePasswordUpdate()">Save Password & Sign In</button>
+        </div>
+    </div>
+
+    <!-- MAIN EVALUATION DASHBOARD -->
+    <div id="evaluationScreen" class="hidden">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px; gap: 20px;">
+            <h2 style="border: none; padding: 0; margin: 0;">Sort Assigned Submissions</h2>
+            <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px;">
+                <span id="welcomeUser" class="meta-tag"></span>
+            </div>
+        </div>
+        
+        <!-- Disclaimer Added Here -->
+        <div class="disclaimer-box">
+            <strong>Disclaimer:</strong> IEEE SSCS reserves the right to withhold the bonus point if a team does not properly or fairly rank the submissions.
+        </div>
+        
+        <p style="color: #666; font-size: 0.9rem; margin-top: 0;"><strong>Drag and drop</strong> the items below to sort the projects. Click "Watch Video" to load a submission in the player.</p>
+
+        <div class="workspace">
+            <div class="ranking-list" id="rankingListContainer"></div>
+
+            <div class="video-player-sticky">
+                <h3 id="currentPlayTitle" style="margin-top: 0; font-size: 1.05rem;">Select a video to load</h3>
+                <div class="video-container">
+                    <iframe id="videoPlayer" src="" allowfullscreen></iframe>
+                </div>
+                
+                <button id="btnSave" onclick="saveRankingsToServer()" style="margin-top: 10px;">Save Rankings</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Link your deployment endpoint URL here
+    const API_URL = "https://script.google.com/macros/s/AKfycbxgULJr8ZXzQYCNfcKkBI69Gy9LrNYQyw5kzx3-ULwVhwQjeG7A0chCSn1WMMGOMJ6uwg/exec"; 
+    
+    let currentEmail = "";
+    let validatedTempPasswordToken = ""; 
+    let loadedVideos = []; 
+    let currentlyPlayingIndex = 0;
+
+    function showDebugError(msg) {
+        const box = document.getElementById('debugErrorContainer');
+        box.innerText = `DEBUGGER CONSOLE ERROR:\n=========================\n${msg}`;
+        box.classList.remove('hidden');
+    }
+
+    function clearDebugError() {
+        document.getElementById('debugErrorContainer').classList.add('hidden');
+    }
+
+    async function handleVerifyEmail() {
+        clearDebugError();
+        currentEmail = document.getElementById('evaluatorEmail').value.trim();
+        if(!currentEmail) return alert("Please type your email address.");
+
+        try {
+            const url = `${API_URL}?action=checkEmailStatus&email=${encodeURIComponent(currentEmail)}`;
+            console.log("Calling API URL:", url);
+            
+            let res = await fetch(url);
+            let json = await res.json();
+            
+            if (json.status === "success") {
+                document.getElementById('emailStep').classList.add('hidden');
+                document.getElementById('passwordStep').classList.remove('hidden');
+                
+                const label = document.getElementById('passwordLabel');
+                if (json.isTemporary) {
+                    label.innerText = "Enter Temporary Password Provided to You:";
+                } else {
+                    label.innerText = "Enter Your Password:";
+                }
+            } else {
+                showDebugError(`Backend returned error during verification:\n${JSON.stringify(json, null, 2)}`);
+            }
+        } catch(e) {
+            showDebugError(`Fetch Failed!\nCheck if your Web App URL is correctly published to 'Anyone'.\n\nJavaScript Error Message: ${e.message}`);
+        }
+    }
+
+    async function handleLogin() {
+        clearDebugError();
+        const password = document.getElementById('evaluatorPassword').value.trim();
+        if(!password) return alert("Please specify a password.");
+
+        try {
+            let res = await fetch(`${API_URL}?action=login&email=${encodeURIComponent(currentEmail)}&password=${encodeURIComponent(password)}`);
+            let json = await res.json();
+            
+            if (json.status === "success") {
+                if (json.mustUpdatePassword) {
+                    validatedTempPasswordToken = password; 
+                    document.getElementById('passwordStep').classList.add('hidden');
+                    document.getElementById('updatePasswordStep').classList.remove('hidden');
+                } else {
+                    initializeEvaluationDashboard(json);
+                }
+            } else {
+                showDebugError(`Backend returned login error:\n${JSON.stringify(json, null, 2)}`);
+            }
+        } catch(e) {
+            showDebugError(`Network Connection Error verifying password:\n${e.message}`);
+        }
+    }
+
+    async function handlePasswordUpdate() {
+        clearDebugError();
+        const newPass = document.getElementById('newPassword').value.trim();
+        const confirmPass = document.getElementById('confirmPassword').value.trim();
+
+        if (newPass.length < 6) return alert("Your new permanent password must be at least 6 characters long.");
+        if (newPass !== confirmPass) return alert("Passwords do not match. Please verify your entries.");
+
+        try {
+            let res = await fetch(`${API_URL}?action=updateInitialPassword&email=${encodeURIComponent(currentEmail)}&tempPassword=${encodeURIComponent(validatedTempPasswordToken)}&newPassword=${encodeURIComponent(newPass)}`);
+            let json = await res.json();
+            
+            if (json.status === "success") {
+                alert("Your new secure profile password has been successfully established!");
+                document.getElementById('updatePasswordStep').classList.add('hidden');
+                initializeEvaluationDashboard(json);
+            } else {
+                showDebugError(`Backend returned password update error:\n${JSON.stringify(json, null, 2)}`);
+            }
+        } catch(e) {
+            showDebugError(`Network error trying to update password:\n${e.message}`);
+        }
+    }
+
+    function initializeEvaluationDashboard(userData) {
+        document.getElementById('loginScreen').classList.add('hidden');
+        document.getElementById('welcomeUser').innerText = `${userData.name}`; // Shows only the name
+        document.getElementById('evaluationScreen').classList.remove('hidden');
+        loadRankingPlaylist();
+    }
+
+    async function loadRankingPlaylist() {
+        clearDebugError();
+        try {
+            let res = await fetch(`${API_URL}?action=getRankingBatch&email=${encodeURIComponent(currentEmail)}`);
+            let json = await res.json();
+            if (json.status === "success" && json.data.length > 0) {
+                loadedVideos = json.data;
+                
+                loadedVideos.sort((a, b) => {
+                    let rA = a.rank ? Number(a.rank) : 99;
+                    let rB = b.rank ? Number(b.rank) : 99;
+                    return rA - rB;
+                });
+
+                renderRankingList();
+                playVideo(0);
+            } else {
+                showDebugError(`Backend failed loading target list:\n${JSON.stringify(json, null, 2)}`);
+            }
+        } catch (e) {
+            showDebugError(`Network error fetching ranking playlist details:\n${e.message}`);
+        }
+    }
+
+    function renderRankingList() {
+        const container = document.getElementById('rankingListContainer');
+        container.innerHTML = "";
+
+        loadedVideos.forEach((video, index) => {
+            const card = document.createElement('div');
+            card.className = `video-item` + (index === currentlyPlayingIndex ? " active" : "");
+            card.draggable = true;
+            card.dataset.index = index;
+
+            card.innerHTML = `
+                <div class="drag-handle">☰</div>
+                <div class="rank-number">#${index + 1}</div>
+                <div class="video-item-details">
+                    <div class="video-item-title">${video.projectName}</div>
+                </div>
+                <button class="btn-preview" onclick="playVideo(${index})">Watch Video</button>
+            `;
+
+            card.addEventListener('dragstart', handleDragStart);
+            card.addEventListener('dragover', handleDragOver);
+            card.addEventListener('dragend', handleDragEnd);
+
+            container.appendChild(card);
+        });
+    }
+
+    let dragSourceEl = null;
+
+    function handleDragStart(e) {
+        dragSourceEl = this;
+        this.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+    }
+
+    function handleDragOver(e) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        const container = document.getElementById('rankingListContainer');
+        const draggingElement = container.querySelector('.dragging');
+        const siblings = [...container.querySelectorAll('.video-item:not(.dragging)')];
+
+        let nextSibling = siblings.find(sibling => {
+            return e.clientY <= sibling.getBoundingClientRect().top + sibling.getBoundingClientRect().height / 2;
+        });
+
+        if (nextSibling) {
+            container.insertBefore(draggingElement, nextSibling);
+        } else {
+            container.appendChild(draggingElement);
+        }
+    }
+
+    function handleDragEnd() {
+        this.classList.remove('dragging');
+        const container = document.getElementById('rankingListContainer');
+        const cards = [...container.querySelectorAll('.video-item')];
+        
+        let newOrderedList = [];
+        let newPlayingIndex = currentlyPlayingIndex;
+
+        cards.forEach((card, newIdx) => {
+            const originalIdx = parseInt(card.dataset.index);
+            newOrderedList.push(loadedVideos[originalIdx]);
+            if (originalIdx === currentlyPlayingIndex) {
+                newPlayingIndex = newIdx;
+            }
+        });
+
+        loadedVideos = newOrderedList;
+        currentlyPlayingIndex = newPlayingIndex;
+        renderRankingList();
+    }
+
+    function playVideo(index) {
+        currentlyPlayingIndex = index;
+        const cards = document.querySelectorAll('.video-item');
+        cards.forEach((card, idx) => {
+            if (idx === index) card.classList.add('active');
+            else card.classList.remove('active');
+        });
+
+        const activeVid = loadedVideos[index];
+        document.getElementById('currentPlayTitle').innerText = `Now Playing: ${activeVid.projectName}`;
+        document.getElementById('videoPlayer').src = activeVid.videoUrl;
+    }
+
+    async function saveRankingsToServer() {
+        clearDebugError();
+        const btn = document.getElementById('btnSave');
+        const submissionPayload = {
+            email: currentEmail,
+            rankings: loadedVideos.map((v, index) => ({
+                projectId: v.projectId,
+                rank: index + 1
+            }))
+        };
+
+        try {
+            btn.innerText = "Saving Layout...";
+            btn.disabled = true;
+            
+            let res = await fetch(API_URL, {
+                method: "POST",
+                body: JSON.stringify(submissionPayload)
+            });
+            let json = await res.json();
+            if (json.status === "success") {
+                alert("Rankings saved successfully!");
+            } else {
+                showDebugError(`Backend write failure:\n${JSON.stringify(json, null, 2)}`);
+            }
+        } catch (e) {
+            showDebugError(`Network connection POST error:\n${e.message}`);
+        } finally {
+            btn.innerText = "Save Rankings";
+            btn.disabled = false;
+        }
+    }
+</script>
+</body>
+</html>
