@@ -15,10 +15,26 @@
         input[type="email"]:focus, input[type="password"]:focus { border-color: #ba0c2f; outline: none; }
         button { background: #ba0c2f; color: #ffffff; border: none; padding: 14px 24px; font-size: 15px; border-radius: 4px; cursor: pointer; width: 100%; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; transition: background 0.15s ease; }
         button:hover { background: #930a25; }
-        .hidden { display: none; }
+        button:disabled { background: #d68190; cursor: not-allowed; }
         
-        /* Debug Box */
-        .debug-error-box { margin-bottom: 20px; padding: 15px; background: #ffebee; border-left: 5px solid #d32f2f; color: #c62828; font-family: monospace; font-size: 0.85rem; border-radius: 4px; white-space: pre-wrap; word-break: break-all; }
+        .hidden { display: none !important; }
+        
+        /* User Notification Banner */
+        .notification-banner { 
+            margin-bottom: 20px; 
+            padding: 14px 18px; 
+            border-radius: 4px; 
+            font-size: 0.9rem; 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between;
+            transition: all 0.3s ease;
+        }
+        .notification-banner.hidden { display: none !important; }
+        .notification-banner.error { background: #fde8e8; border-left: 4px solid #e53e3e; color: #9b1c1c; }
+        .notification-banner.success { background: #def7ec; border-left: 4px solid #319795; color: #03543f; }
+        .notification-close { cursor: pointer; font-weight: bold; margin-left: 10px; opacity: 0.7; }
+        .notification-close:hover { opacity: 1; }
 
         /* Disclaimer Box */
         .disclaimer-box { margin-bottom: 15px; padding: 12px 16px; background: #fff8e1; border-left: 4px solid #ffb300; color: #b78103; font-size: 0.88rem; border-radius: 4px; line-height: 1.4; }
@@ -62,8 +78,11 @@
 <body>
 
 <div class="container">
-    <!-- Visible Diagnostic Error Logger -->
-    <div id="debugErrorContainer" class="debug-error-box hidden"></div>
+    <!-- Clean User Notification Banner -->
+    <div id="notificationBanner" class="notification-banner hidden">
+        <span id="notificationMessage"></span>
+        <span class="notification-close" onclick="hideNotification()">✕</span>
+    </div>
 
     <div id="loginScreen">
         <h2>IEEE SSCS Ranking Portal Login</h2>
@@ -111,7 +130,7 @@
             <strong>Disclaimer:</strong> IEEE SSCS reserves the right to withhold the bonus point if a team does not properly or fairly rank the submissions.
         </div>
         
-        <!-- Updated explicit ranking instructions -->
+        <!-- Explicit ranking instructions -->
         <p style="color: #666; font-size: 0.9rem; margin-top: 0;">
             <strong>Drag and drop</strong> the items below to sort the projects 
             (where <strong>#1 is the best</strong> and <strong>#10 is the worst</strong>). 
@@ -134,7 +153,6 @@
 </div>
 
 <script>
-    // Link your deployment endpoint URL here
     const API_URL = "https://script.google.com/macros/s/AKfycbxgULJr8ZXzQYCNfcKkBI69Gy9LrNYQyw5kzx3-ULwVhwQjeG7A0chCSn1WMMGOMJ6uwg/exec"; 
     
     let currentEmail = "";
@@ -142,25 +160,27 @@
     let loadedVideos = []; 
     let currentlyPlayingIndex = 0;
 
-    function showDebugError(msg) {
-        const box = document.getElementById('debugErrorContainer');
-        box.innerText = `DEBUGGER CONSOLE ERROR:\n=========================\n${msg}`;
-        box.classList.remove('hidden');
+    function showNotification(message, type = "error") {
+        const banner = document.getElementById('notificationBanner');
+        const text = document.getElementById('notificationMessage');
+        text.innerText = message;
+        banner.className = `notification-banner ${type}`;
+        banner.classList.remove('hidden');
     }
 
-    function clearDebugError() {
-        document.getElementById('debugErrorContainer').classList.add('hidden');
+    function hideNotification() {
+        const banner = document.getElementById('notificationBanner');
+        banner.classList.add('hidden');
+        document.getElementById('notificationMessage').innerText = "";
     }
 
     async function handleVerifyEmail() {
-        clearDebugError();
+        hideNotification();
         currentEmail = document.getElementById('evaluatorEmail').value.trim();
-        if(!currentEmail) return alert("Please type your email address.");
+        if(!currentEmail) return showNotification("Please enter a valid email address.", "error");
 
         try {
             const url = `${API_URL}?action=checkEmailStatus&email=${encodeURIComponent(currentEmail)}`;
-            console.log("Calling API URL:", url);
-            
             let res = await fetch(url);
             let json = await res.json();
             
@@ -175,17 +195,17 @@
                     label.innerText = "Enter Your Password:";
                 }
             } else {
-                showDebugError(`Backend returned error during verification:\n${JSON.stringify(json, null, 2)}`);
+                showNotification(json.message || "Email address not found. Please verify and try again.", "error");
             }
         } catch(e) {
-            showDebugError(`Fetch Failed!\nCheck if your Web App URL is correctly published to 'Anyone'.\n\nJavaScript Error Message: ${e.message}`);
+            showNotification("Unable to connect to the server. Please check your connection and try again.", "error");
         }
     }
 
     async function handleLogin() {
-        clearDebugError();
+        hideNotification();
         const password = document.getElementById('evaluatorPassword').value.trim();
-        if(!password) return alert("Please specify a password.");
+        if(!password) return showNotification("Please enter your password.", "error");
 
         try {
             let res = await fetch(`${API_URL}?action=login&email=${encodeURIComponent(currentEmail)}&password=${encodeURIComponent(password)}`);
@@ -200,46 +220,46 @@
                     initializeEvaluationDashboard(json);
                 }
             } else {
-                showDebugError(`Backend returned login error:\n${JSON.stringify(json, null, 2)}`);
+                showNotification("Invalid credentials. Please verify your password and try again.", "error");
             }
         } catch(e) {
-            showDebugError(`Network Connection Error verifying password:\n${e.message}`);
+            showNotification("Authentication service unavailable. Please try again in a moment.", "error");
         }
     }
 
     async function handlePasswordUpdate() {
-        clearDebugError();
+        hideNotification();
         const newPass = document.getElementById('newPassword').value.trim();
         const confirmPass = document.getElementById('confirmPassword').value.trim();
 
-        if (newPass.length < 6) return alert("Your new permanent password must be at least 6 characters long.");
-        if (newPass !== confirmPass) return alert("Passwords do not match. Please verify your entries.");
+        if (newPass.length < 6) return showNotification("Your new password must be at least 6 characters long.", "error");
+        if (newPass !== confirmPass) return showNotification("Passwords do not match. Please verify your entries.", "error");
 
         try {
             let res = await fetch(`${API_URL}?action=updateInitialPassword&email=${encodeURIComponent(currentEmail)}&tempPassword=${encodeURIComponent(validatedTempPasswordToken)}&newPassword=${encodeURIComponent(newPass)}`);
             let json = await res.json();
             
             if (json.status === "success") {
-                alert("Your new secure profile password has been successfully established!");
+                showNotification("Password updated successfully!", "success");
                 document.getElementById('updatePasswordStep').classList.add('hidden');
                 initializeEvaluationDashboard(json);
             } else {
-                showDebugError(`Backend returned password update error:\n${JSON.stringify(json, null, 2)}`);
+                showNotification("Password update failed. Please contact support if the issue persists.", "error");
             }
         } catch(e) {
-            showDebugError(`Network error trying to update password:\n${e.message}`);
+            showNotification("Network error occurred while updating your password.", "error");
         }
     }
 
     function initializeEvaluationDashboard(userData) {
         document.getElementById('loginScreen').classList.add('hidden');
-        document.getElementById('welcomeUser').innerText = `${userData.name}`; // Shows only the name
+        document.getElementById('welcomeUser').innerText = `${userData.name}`;
         document.getElementById('evaluationScreen').classList.remove('hidden');
         loadRankingPlaylist();
     }
 
     async function loadRankingPlaylist() {
-        clearDebugError();
+        hideNotification();
         try {
             let res = await fetch(`${API_URL}?action=getRankingBatch&email=${encodeURIComponent(currentEmail)}`);
             let json = await res.json();
@@ -255,10 +275,10 @@
                 renderRankingList();
                 playVideo(0);
             } else {
-                showDebugError(`Backend failed loading target list:\n${JSON.stringify(json, null, 2)}`);
+                showNotification("Could not retrieve assigned projects. Please contact an administrator.", "error");
             }
         } catch (e) {
-            showDebugError(`Network error fetching ranking playlist details:\n${e.message}`);
+            showNotification("Failed to load project list. Check your network connection.", "error");
         }
     }
 
@@ -350,7 +370,7 @@
     }
 
     async function saveRankingsToServer() {
-        clearDebugError();
+        hideNotification();
         const btn = document.getElementById('btnSave');
         const submissionPayload = {
             email: currentEmail,
@@ -370,12 +390,12 @@
             });
             let json = await res.json();
             if (json.status === "success") {
-                alert("Rankings saved successfully!");
+                showNotification("Rankings saved successfully!", "success");
             } else {
-                showDebugError(`Backend write failure:\n${JSON.stringify(json, null, 2)}`);
+                showNotification("Failed to save rankings. Please try saving again.", "error");
             }
         } catch (e) {
-            showDebugError(`Network connection POST error:\n${e.message}`);
+            showNotification("Network error encountered while saving rankings.", "error");
         } finally {
             btn.innerText = "Save Rankings";
             btn.disabled = false;
