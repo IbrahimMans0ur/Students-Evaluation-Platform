@@ -73,6 +73,24 @@
             box-sizing: border-box;
         }
         .btn-preview:hover { background: #5a6268; }
+
+        /* Fallback link button, used when the embedded player cannot load a video */
+        .btn-video-link {
+            display: block;
+            background: #444444;
+            color: #ffffff;
+            text-align: center;
+            padding: 10px 16px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: none;
+            text-decoration: none;
+            box-sizing: border-box;
+            margin-bottom: 10px;
+            transition: background 0.15s ease;
+        }
+        .btn-video-link:hover { background: #2c2c2c; }
     </style>
 </head>
 <body>
@@ -145,6 +163,9 @@
                 <div class="video-container">
                     <iframe id="videoPlayer" src="" allowfullscreen></iframe>
                 </div>
+
+                <!-- Fallback link, useful for Shorts and any video the embedded player refuses to display -->
+                <a id="videoLinkBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-video-link">Video Link</a>
                 
                 <button id="btnSave" onclick="saveRankingsToServer()" style="margin-top: 10px;">Save Rankings</button>
             </div>
@@ -367,6 +388,9 @@
         const activeVid = loadedVideos[index];
         document.getElementById('currentPlayTitle').innerText = `Now Playing: ${activeVid.projectName}`;
         document.getElementById('videoPlayer').src = activeVid.videoUrl;
+
+        const linkBtn = document.getElementById('videoLinkBtn');
+        linkBtn.href = activeVid.watchUrl || activeVid.videoUrl;
     }
 
     async function saveRankingsToServer() {
